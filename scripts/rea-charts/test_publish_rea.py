@@ -57,6 +57,17 @@ class Guards(unittest.TestCase):
         con.commit(); con.close()
         self.assertEqual(publish_rea.probe_tile(p), (9, 189, 290))
 
+    def test_ssh_envia_script_em_bytes_so_com_lf(self):
+        # falha real de 26/11/2026: o pipe em modo texto do Windows mandou CRLF ao bash
+        with mock.patch.object(publish_rea.subprocess, "run") as r:
+            r.return_value = mock.Mock(returncode=0, stdout=b"OK\n", stderr=b"")
+            out = publish_rea.ssh("x", "set -u\ncd /tmp\necho OK\n")
+        sent = r.call_args.kwargs["input"]
+        self.assertIsInstance(sent, bytes)
+        self.assertNotIn(b"\r", sent)
+        self.assertNotIn("text", r.call_args.kwargs)
+        self.assertEqual(out, "OK\n")
+
 
 if __name__ == "__main__":
     unittest.main()

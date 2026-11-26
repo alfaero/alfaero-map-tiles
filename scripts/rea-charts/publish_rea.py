@@ -36,10 +36,14 @@ class PublishError(RuntimeError):
 
 
 def run(step, cmd, timeout=3600, input_text=None):
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, input=input_text, env=ENV)
+    # Entrada em bytes: no Windows o pipe em modo texto troca LF por CRLF e o bash do servidor
+    # recusa o script (publicacao de 26/11/2026 00:05Z falhou assim).
+    data = input_text.encode("utf-8") if input_text is not None else None
+    r = subprocess.run(cmd, capture_output=True, timeout=timeout, input=data, env=ENV)
+    out = r.stdout.decode("utf-8", "replace")
     if r.returncode != 0:
-        raise PublishError(f"{step}: {(r.stderr or r.stdout).strip()[-800:]}")
-    return r.stdout
+        raise PublishError(f"{step}: {(r.stderr.decode('utf-8', 'replace') or out).strip()[-800:]}")
+    return out
 
 
 def ssh(step, script, timeout=900):
@@ -131,7 +135,8 @@ fi
     row = con.execute("SELECT tile_data FROM tiles WHERE zoom_level=? AND tile_column=? AND tile_row=?",
                       (z, x, (1 << z) - 1 - y)).fetchone()
     con.close()
-    served = ssh("tile servido", f"curl -s http://127.0.0.1:8006/data/{UUID}/{z}/{x}/{y}.webp | sha256sum")
+    # o tileserver responde com Content-Encoding gzip; --compressed devolve o tile como esta no mbtiles
+    served = ssh("tile servido", f"curl -s --compressed http://127.0.0.1:8006/data/{UUID}/{z}/{x}/{y}.webp | sha256sum")
     if served.split()[0] != hashlib.sha256(row[0]).hexdigest():
         raise PublishError("tile servido diferente do gerado")
 
