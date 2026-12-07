@@ -40,7 +40,7 @@ def merc(lon, lat):
 
 def run(cmd):
     t = time.time()
-    p = subprocess.run(cmd, capture_output=True, text=True)
+    p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if p.returncode != 0:
         raise SystemExit(f"ERRO {' '.join(cmd[:3])}...\n{p.stdout[-2000:]}\n{p.stderr[-4000:]}")
     return time.time() - t

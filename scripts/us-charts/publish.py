@@ -31,7 +31,7 @@ class PublishError(RuntimeError):
 
 
 def _run(step, cmd, timeout=3600, input_text=None):
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, input=input_text,
+    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, input=input_text,
                        env={**os.environ, "MSYS_NO_PATHCONV": "1", "AWS_PAGER": ""})
     if r.returncode != 0:
         raise PublishError(step, (r.stderr or r.stdout).strip()[-800:])
@@ -122,7 +122,7 @@ def patch_remote_config(edition_compact, backup_dir):
     """Simula primeiro (falha se faltar alguma das 4 cartas) e só então grava."""
     cmd = ["node", os.path.join(HERE, "rc_patch.mjs"), edition_compact, backup_dir]
     _run("Remote Config (simulação)", cmd, timeout=300)
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=300, env={**os.environ, "APPLY": "1"})
+    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300, env={**os.environ, "APPLY": "1"})
     if r.returncode != 0:
         raise PublishError("Remote Config", (r.stderr or r.stdout).strip()[-800:])
 

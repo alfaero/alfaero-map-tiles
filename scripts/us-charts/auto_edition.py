@@ -136,7 +136,7 @@ def ensure_docker():
 
 def sh(step, cmd, timeout):
     log(f"{step}: {' '.join(cmd)[:200]}")
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
+    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
                        env={**os.environ, "MSYS_NO_PATHCONV": "1"})
     if r.returncode != 0:
         raise RuntimeError(f"{step}: {(r.stderr or r.stdout).strip()[-1500:]}")
