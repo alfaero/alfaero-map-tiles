@@ -35,6 +35,12 @@ python -c "import json,sys; n=len(json.load(open(sys.argv[1]))); assert n > 1200
 ssh -i "$KEY" "$HOST" 'cat > /root/obstacles-job/aneel-input.json' < "$ANEEL_JSON"
 rm -f "$ANEEL_JSON"
 
+# Obstáculos oficiais do DECEA/ICA baixados daqui, pelo mesmo motivo (spec 010).
+DECEA_JSON="$(mktemp)"
+(cd "$DIR" && python -m obstacles.decea --download "$DECEA_JSON")
+ssh -i "$KEY" "$HOST" 'cat > /root/obstacles-job/decea-input.json' < "$DECEA_JSON"
+rm -f "$DECEA_JSON"
+
 # Pacote Python (sem testes): o job roda `python -m obstacles.build` dentro da pasta.
 tar -C "$DIR" -czf - --exclude='__pycache__' obstacles \
   | ssh -i "$KEY" "$HOST" 'rm -rf /root/obstacles-job/obstacles && tar -C /root/obstacles-job -xzf -'

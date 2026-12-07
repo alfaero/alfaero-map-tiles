@@ -14,10 +14,10 @@ import sys
 
 import requests
 
-from . import aneel, dfs, nats, osm, tiling
-from .model import drop_low_measured, merge_aneel, merge_nats
+from . import aneel, decea, dfs, nats, osm, tiling
+from .model import ANEEL_ID_BASE, NATS_ID_BASE, drop_low_measured, merge_aneel, merge_nats
 
-ATTRIBUTION = "ANEEL SIGEL; NATS (UK AIS); DFS Deutsche Flugsicherung GmbH (CC BY 4.0); (c) OpenStreetMap contributors; ODbL"
+ATTRIBUTION = "ANEEL SIGEL; DECEA/ICA (GeoAISWEB); NATS (UK AIS); DFS Deutsche Flugsicherung GmbH (CC BY 4.0); (c) OpenStreetMap contributors; ODbL"
 
 
 def main(argv=None) -> int:
@@ -30,6 +30,7 @@ def main(argv=None) -> int:
     p.add_argument("--save-aneel-json")
     p.add_argument("--nats-xml", help="obstáculos oficiais do Reino Unido (python -m obstacles.nats --download)")
     p.add_argument("--dfs-xml", help="obstáculos oficiais da Alemanha (python -m obstacles.dfs --download)")
+    p.add_argument("--decea-json", help="obstáculos oficiais do Brasil (python -m obstacles.decea --download)")
     p.add_argument("--mbtiles")
     p.add_argument("--tiles-dir", help="grava {z}/{x}/{y}.bin (amostra e teste)")
     a = p.parse_args(argv)
@@ -75,6 +76,15 @@ def main(argv=None) -> int:
         print(f"dfs: {len(items)} obstaculos ({read})")
         # Mesma regra da NATS: altura medida oficial vence o par compatível do OSM a menos de 60 m.
         print("dfs juncao:", merge_nats(base, items))
+    if a.decea_json:
+        with open(a.decea_json, encoding="utf-8") as f:
+            items, read = decea.parse_features(json.load(f))
+        if bbox:
+            s, w, n, e = bbox
+            items = [i for i in items if s <= i["lat"] <= n and w <= i["lon"] <= e]
+        print(f"decea: {len(items)} obstaculos ({read})")
+        # Regra da NATS; aerogerador da ANEEL com par do DECEA fica (tem o rumo das pás).
+        print("decea juncao:", merge_nats(base, items, keep=lambda o: ANEEL_ID_BASE <= o.id < NATS_ID_BASE))
     print("baixos descartados:", drop_low_measured(base))
 
     tiles = tiling.build_tiles(base, a.stamp)

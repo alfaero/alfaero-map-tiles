@@ -17,6 +17,8 @@ ANEEL_ID_BASE = 1 << 60
 NATS_ID_BASE = 1 << 61
 # Obstáculos oficiais da DFS (Alemanha): faixa logo acima da NATS (a NATS usa 48 bits a partir de 2^61).
 DFS_ID_BASE = NATS_ID_BASE + (1 << 50)
+# Obstáculos oficiais do DECEA/ICA (Brasil): faixa logo acima da DFS (spec 010).
+DECEA_ID_BASE = NATS_ID_BASE + (2 << 50)
 
 
 @dataclass
@@ -202,7 +204,8 @@ _NATS_TWIN_TYPES = {
 }
 
 
-def merge_nats(base: Base, items: list[dict], match_radius_m: float = 60) -> dict[str, int]:
+def merge_nats(base: Base, items: list[dict], match_radius_m: float = 60,
+               keep=None) -> dict[str, int]:
     """Junta os obstáculos oficiais da NATS (altura medida) na base do OSM.
 
     Par do OSM a menos de `match_radius_m` e de tipo compatível sai e fica o da NATS.
@@ -214,11 +217,15 @@ def merge_nats(base: Base, items: list[dict], match_radius_m: float = 60) -> dic
     for o in base.obstacles.values():
         grid.add(o)
     on_lines = {n for line in base.lines for n in line.nodes}
-    stats = {"added": 0, "replaced": 0, "line_vertex_updated": 0}
+    stats = {"added": 0, "replaced": 0, "line_vertex_updated": 0, "kept_existing": 0}
     for it in items:
         compatible = _NATS_TWIN_TYPES.get(it["type"], set())
         twins = [o for o in grid.near(it["lat"], it["lon"], match_radius_m)
                  if o.type in compatible and o.id in base.obstacles]
+        # `keep(o)`: par que fica no lugar do oficial (ex.: aerogerador da ANEEL, que tem o rumo).
+        if keep is not None and any(keep(o) for o in twins):
+            stats["kept_existing"] += 1
+            continue
         vertex = next((o for o in twins if o.id in on_lines), None)
         if vertex is not None:
             vertex.height_m = it["height_m"]

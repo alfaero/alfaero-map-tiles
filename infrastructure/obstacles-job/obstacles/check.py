@@ -14,7 +14,7 @@ import sqlite3
 import sys
 
 from . import aob
-from .model import DFS_ID_BASE, NATS_ID_BASE
+from .model import DECEA_ID_BASE, DFS_ID_BASE, NATS_ID_BASE
 from .tiling import tile_of
 
 
@@ -24,6 +24,7 @@ def main(argv=None) -> int:
     p.add_argument("--min-turbines", type=int, default=0)
     p.add_argument("--min-nats", type=int, default=0, help="mínimo de obstáculos oficiais da NATS (Reino Unido)")
     p.add_argument("--min-dfs", type=int, default=0, help="mínimo de obstáculos oficiais da DFS (Alemanha)")
+    p.add_argument("--min-decea", type=int, default=0, help="mínimo de obstáculos oficiais do DECEA (Brasil)")
     a = p.parse_args(argv)
     db = sqlite3.connect(a.mbtiles)
     counts = collections.Counter()
@@ -32,6 +33,7 @@ def main(argv=None) -> int:
     n = 0
     nats_points = 0
     dfs_points = 0
+    decea_points = 0
     for z, x, tms_y, data in db.execute("SELECT zoom_level, tile_column, tile_row, tile_data FROM tiles"):
         n += 1
         y = (1 << z) - 1 - tms_y
@@ -56,8 +58,9 @@ def main(argv=None) -> int:
             counts[pt.type] += 1
             measured[pt.type] += pt.measured
             nats_points += NATS_ID_BASE <= pt.id < DFS_ID_BASE
-            dfs_points += pt.id >= DFS_ID_BASE
-    print(f"tiles {n}, por tipo {dict(counts)}, medidos {dict(measured)}, nats {nats_points}, dfs {dfs_points}, erros {errors}")
+            dfs_points += DFS_ID_BASE <= pt.id < DECEA_ID_BASE
+            decea_points += pt.id >= DECEA_ID_BASE
+    print(f"tiles {n}, por tipo {dict(counts)}, medidos {dict(measured)}, nats {nats_points}, dfs {dfs_points}, decea {decea_points}, erros {errors}")
     if counts[aob.WIND_TURBINE] < a.min_turbines:
         print(f"aerogeradores {counts[aob.WIND_TURBINE]} abaixo do minimo {a.min_turbines}")
         return 1
@@ -66,6 +69,9 @@ def main(argv=None) -> int:
         return 1
     if dfs_points < a.min_dfs:
         print(f"obstaculos da DFS {dfs_points} abaixo do minimo {a.min_dfs}")
+        return 1
+    if decea_points < a.min_decea:
+        print(f"obstaculos do DECEA {decea_points} abaixo do minimo {a.min_decea}")
         return 1
     return 1 if errors else 0
 

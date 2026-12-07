@@ -28,6 +28,10 @@ MIN_NATS=9000
 # Obstáculos oficiais da DFS na base (26.154 partes no ciclo de 29/10/2026, 30.821 aerogeradores
 # contados por tipo de parte; o piso deixa folga para a junção com o OSM e o corte de altura).
 MIN_DFS=20000
+# Obstáculos oficiais do DECEA/ICA na base (spec 010). Em 07/12/2026: 223.921 na camada, 141.266
+# depois de tirar relevo, vegetação e sem altura, 68.627 com 15 m ou mais; o piso deixa folga para a
+# junção com o OSM e a ANEEL.
+MIN_DECEA=${MIN_DECEA:-50000}
 STATUS="FAILED"
 mkdir -p "$WORK" && cd "$WORK" || exit 4
 exec > >(tee -a "$LOG") 2>&1
@@ -42,7 +46,7 @@ finish() {
   echo "=== OBSTACLES END $(date -u +%FT%TZ) status=${STATUS} ==="
   rclone copyto "$LOG" "alfaero:alfaero-map-tiles/logs/obstacles-${STAMP}-${STATUS}.log" \
     --header-upload "Content-Type: text/plain" || true
-  rm -f "$WORK"/*.pbf "$WORK"/*.pmtiles "$WORK"/*.mbtiles "$WORK"/sha256.txt "$WORK"/nats-obstacles.xml "$WORK"/dfs-obstacles.xml
+  rm -f "$WORK"/*.pbf "$WORK"/*.pmtiles "$WORK"/*.mbtiles "$WORK"/sha256.txt "$WORK"/nats-obstacles.xml "$WORK"/dfs-obstacles.xml "$WORK"/decea-input.json
 }
 trap finish EXIT
 
@@ -106,14 +110,19 @@ rm -f filtered-*.pbf
 venv/bin/python -m obstacles.nats --download nats-obstacles.xml || exit 17
 # Obstáculos oficiais da Alemanha (DFS, CC BY 4.0), conferidos pelo SHA-512 do metadado.
 venv/bin/python -m obstacles.dfs --download dfs-obstacles.xml || exit 18
+# Obstáculos oficiais do Brasil (DECEA/ICA, GeoAISWEB). A coleta vem do launcher; sem o arquivo,
+# tenta direto.
+if [[ ! -s decea-input.json ]]; then
+  venv/bin/python -m obstacles.decea --download decea-input.json || exit 19
+fi
 
 # A coleta da ANEEL vem do launcher (o SIGEL não aceita conexão da VPS); sem
 # o arquivo, tenta direto.
 if [[ -s aneel-input.json ]]; then ANEEL_ARGS=(--aneel-json aneel-input.json); else ANEEL_ARGS=(); fi
 venv/bin/python -m obstacles.build --osm-pbf filtered.pbf --stamp "$STAMP" \
   --mbtiles out.mbtiles "${ANEEL_ARGS[@]}" --save-aneel-json "aneel-${STAMP}.json" \
-  --nats-xml nats-obstacles.xml --dfs-xml dfs-obstacles.xml || exit 8
-venv/bin/python -m obstacles.check out.mbtiles --min-turbines "$MIN_TURBINES" --min-nats "$MIN_NATS" --min-dfs "$MIN_DFS" || exit 9
+  --nats-xml nats-obstacles.xml --dfs-xml dfs-obstacles.xml --decea-json decea-input.json || exit 8
+venv/bin/python -m obstacles.check out.mbtiles --min-turbines "$MIN_TURBINES" --min-nats "$MIN_NATS"   --min-dfs "$MIN_DFS" --min-decea "$MIN_DECEA" || exit 9
 
 pmtiles convert out.mbtiles "$OUT" || exit 10
 pmtiles verify "$OUT" || exit 10
