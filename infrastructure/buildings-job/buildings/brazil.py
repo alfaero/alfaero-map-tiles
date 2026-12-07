@@ -51,6 +51,8 @@ def _connect_overture():
 
     con = duckdb.connect()
     con.execute("INSTALL httpfs; LOAD httpfs; INSTALL spatial; LOAD spatial; SET s3_region='us-west-2';")
+    # Rede instável no meio de uma consulta longa: espera e tenta mais antes de desistir.
+    con.execute("SET http_timeout=120000; SET http_retries=10; SET http_retry_wait_ms=2000; SET http_retry_backoff=2;")
     return con
 
 
@@ -208,7 +210,22 @@ def main(argv=None) -> int:
         tb = time.time()
         stats = {"measured": 0, "floors": 0, "default": 0, "degenerate": 0, "tiles": 0, "bytes": 0}
         bx, by, _ = group[0]
-        kept = build_block(db, con, a.release, a.stamp, bx, by, stats, blocks=[(b[0], b[1]) for b in group])
+        kept = None
+        for attempt in range(3):
+            try:
+                kept = build_block(db, con, a.release, a.stamp, bx, by, stats,
+                                   blocks=[(b[0], b[1]) for b in group])
+                break
+            except Exception as e:  # rede: tenta de novo o grupo inteiro (tiles são regravados)
+                if 'IO Error' not in str(e) and 'HTTP' not in str(e):
+                    raise
+                print(f"grupo {bx >> gs}/{by >> gs}: falha de rede ({e.__class__.__name__}), tentativa {attempt + 1}",
+                      flush=True)
+                time.sleep(30 * (attempt + 1))
+                con = _connect_overture()
+                stats = {k: 0 for k in stats}
+        if kept is None:
+            raise RuntimeError(f"grupo {bx >> gs}/{by >> gs} falhou 3 vezes por rede")
         db.executemany("UPDATE blocks SET done = 1 WHERE bx = ? AND by = ?", [(b[0], b[1]) for b in group])
         bx = f"{len(group)} blocos em {bx >> gs}"
         by = by >> gs
