@@ -20,3 +20,8 @@ PUBLIC_HOSTNAME = "tiles.alfaero.com"
 [[routes]]
 pattern = "tiles.alfaero.com/obstacles*"
 zone_name = "alfaero.com"
+
+# Prédios do mapa 3D (spec 011 do alfaero-map-tiles): mesmo worker e mesmo bucket.
+[[routes]]
+pattern = "tiles.alfaero.com/buildings*"
+zone_name = "alfaero.com"

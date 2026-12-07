@@ -10,7 +10,14 @@ import {
   ResolvedValueCache,
   type Source,
 } from "pmtiles";
-import { ATTRIBUTION, archiveFor, parseObstaclesPath } from "./routing";
+import {
+  ATTRIBUTION,
+  BUILDINGS_ATTRIBUTION,
+  archiveFor,
+  buildingsArchiveFor,
+  parseBuildingsPath,
+  parseObstaclesPath,
+} from "./routing";
 
 interface Env {
   // biome-ignore lint: config name
@@ -60,7 +67,10 @@ export default {
       return new Response(undefined, { status: 405 });
     }
     const url = new URL(request.url);
-    const route = parseObstaclesPath(url.pathname);
+    // Prédios (spec 011) e obstáculos dividem o worker: só muda o arquivo, o nome e o crédito.
+    const buildings = url.pathname.startsWith("/buildings/");
+    const route = buildings ? parseBuildingsPath(url.pathname) : parseObstaclesPath(url.pathname);
+    const dataset = buildings ? "buildings" : "obstacles";
     if (route.kind === "invalid") return new Response("Invalid URL", { status: 404 });
 
     const origin = env.ALLOWED_ORIGINS?.split(",").find(
@@ -89,20 +99,21 @@ export default {
     };
 
     try {
-      const p = new PMTiles(new R2Source(env, archiveFor(route.version)), CACHE);
+      const archive = buildings ? buildingsArchiveFor(route.version) : archiveFor(route.version);
+      const p = new PMTiles(new R2Source(env, archive), CACHE);
       const h = await p.getHeader();
       if (route.kind === "tilejson") {
         const json = {
           tilejson: "3.0.0",
-          name: "Alfaero obstacles",
-          format: "aob1",
+          name: buildings ? "Alfaero buildings" : "Alfaero obstacles",
+          format: buildings ? "abd1" : "aob1",
           version: route.version,
           tiles: [
-            `https://${env.PUBLIC_HOSTNAME || url.hostname}/obstacles/${route.version}/{z}/{x}/{y}.bin`,
+            `https://${env.PUBLIC_HOSTNAME || url.hostname}/${dataset}/${route.version}/{z}/{x}/{y}.bin`,
           ],
           minzoom: h.minZoom,
           maxzoom: h.maxZoom,
-          attribution: ATTRIBUTION,
+          attribution: buildings ? BUILDINGS_ATTRIBUTION : ATTRIBUTION,
         };
         return respond(JSON.stringify(json), "application/json", 200);
       }

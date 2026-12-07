@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { ATTRIBUTION, archiveFor, parseObstaclesPath } from "./routing";
+import { ATTRIBUTION, archiveFor, parseObstaclesPath, BUILDINGS_ATTRIBUTION, buildingsArchiveFor, parseBuildingsPath } from "./routing";
 
 assert.deepEqual(parseObstaclesPath("/obstacles/20261018/10/409/527.bin"), {
   kind: "tile",
@@ -18,7 +18,18 @@ assert.equal(parseObstaclesPath("/obstacles/../terrain/11/1/1.bin").kind, "inval
 assert.equal(archiveFor("20261018"), "obstacles-sa-z10-20261018.pmtiles");
 assert.match(ATTRIBUTION, /ANEEL/);
 assert.match(ATTRIBUTION, /NATS/);
+assert.match(ATTRIBUTION, /DECEA\/ICA/);
 assert.match(ATTRIBUTION, /DFS Deutsche Flugsicherung GmbH/);
 assert.match(ATTRIBUTION, /creativecommons\.org\/licenses\/by\/4\.0/);
 assert.match(ATTRIBUTION, /OpenStreetMap/);
+// Prédios (spec 011)
+assert.deepEqual(parseBuildingsPath("/buildings/20261207/14/6068/9295.bin"),
+  { kind: "tile", version: "20261207", z: 14, x: 6068, y: 9295 });
+assert.deepEqual(parseBuildingsPath("/buildings/20261207.json"), { kind: "tilejson", version: "20261207" });
+assert.equal(parseBuildingsPath("/buildings/20261207/14/99999/1.bin").kind, "invalid", "x fora da grade");
+assert.equal(parseBuildingsPath("/obstacles/20261207/10/1/1.bin").kind, "invalid", "rota dos obstaculos nao serve predio");
+assert.equal(parseObstaclesPath("/buildings/20261207/14/1/1.bin").kind, "invalid", "rota dos predios nao serve obstaculo");
+assert.equal(buildingsArchiveFor("20261207"), "buildings-br-z14-20261207.pmtiles");
+assert.match(BUILDINGS_ATTRIBUTION, /Overture Maps Foundation/);
+assert.match(BUILDINGS_ATTRIBUTION, /OpenStreetMap/);
 console.log("routing ok");
