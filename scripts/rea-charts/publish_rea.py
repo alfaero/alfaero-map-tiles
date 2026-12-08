@@ -17,13 +17,17 @@ import sys
 from datetime import datetime, timezone
 
 UUID = "9fd58876-dfa6-4e8b-927a-98155cb31258"
-EFFECTIVE = datetime(2026, 11, 26, 0, 0, tzinfo=timezone.utc)
-CYCLE = "20261126"
-PREV = "20260613"
+# Padrao = publicacao do ciclo de 26/11 (spec 009). A spec 012 publica outras edicoes pelas variaveis
+# REA_CYCLE, REA_PREV, REA_EFFECTIVE (ISO), REA_SERVER_OUT e REA_NOTE.
+EFFECTIVE = datetime.fromisoformat(os.environ.get("REA_EFFECTIVE", "2026-11-26T00:00:00+00:00"))
+CYCLE = os.environ.get("REA_CYCLE", "20261126")
+PREV = os.environ.get("REA_PREV", "20260613")
+NOTE = os.environ.get("REA_NOTE", "Carta REA (SP, RJ, BH, Anapolis, Recife e as 4 que faltavam) "
+                                  "publicada: servidor, S3, CloudFront.")
 HOST = "root@2.25.136.129"
 SSH_KEY = os.path.expanduser("~/.ssh/alfaero_hostinger")
 MBTILES_DIR = "/opt/alfaero-tileserver/mbtiles"
-SERVER_OUT = "/opt/rea-build/out/REA_g2t.mbtiles"
+SERVER_OUT = os.environ.get("REA_SERVER_OUT", "/opt/rea-build/out/REA_g2t.mbtiles")
 SERVER_BACKUP = f"/opt/rea-build/served_bak_{PREV}"
 BUCKET = "alfaero"
 DISTRIBUTION = "E2N82UK4937317"
@@ -172,7 +176,7 @@ def main():
         open(done, "w").write(datetime.now(timezone.utc).isoformat())
         log("PUBLICADO")
         notify(f"Carta REA {CYCLE} publicada",
-               "Carta REA (SP, RJ, BH, Anapolis, Recife e as 4 que faltavam) publicada: servidor, S3, CloudFront.\n"
+               NOTE + "\n"
                "Remote Config ?v= NAO foi trocado: tiles online pela Cloudflare podem seguir antigos ate a purga.")
         return 0
     except Exception as e:  # noqa: BLE001 - qualquer falha vira aviso e saida != 0
